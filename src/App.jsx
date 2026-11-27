@@ -47,6 +47,7 @@ export default function App() {
   const {
     members,
     alliances,
+    loading,
     isAdminAuth,
     setIsAdminAuth,
     addMember,
@@ -76,6 +77,18 @@ export default function App() {
     }
     window.scrollTo({ top: 0 })
   }, [])
+
+  if (loading) {
+    return (
+      <div className="relative z-0 min-h-screen text-zinc-100">
+        <CasanovaBackdrop showWatermark={false} />
+        <div className="relative z-10 flex min-h-screen flex-col items-center justify-center gap-4">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#d4af37]/30 border-t-[#d4af37]" />
+          <p className="text-sm tracking-[0.22em] text-zinc-400 uppercase">กำลังโหลดข้อมูล…</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="relative z-0 min-h-screen text-zinc-100">

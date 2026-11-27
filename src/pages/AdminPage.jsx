@@ -80,18 +80,19 @@ export default function AdminPage({
     }
   }
 
-  const handleMemberSubmit = (event) => {
+  const handleMemberSubmit = async (event) => {
     event.preventDefault()
     if (!memberForm.codename.trim()) {
       setMemberNotice('กรุณาระบุชื่อสมาชิก (Codename)')
       return
     }
 
+    setMemberNotice('กำลังบันทึก…')
     if (editingId) {
-      onUpdateMember(editingId, memberForm)
+      await onUpdateMember(editingId, memberForm)
       setMemberNotice(`อัปเดตข้อมูล "${memberForm.codename.trim()}" แล้ว`)
     } else {
-      onAddMember(memberForm)
+      await onAddMember(memberForm)
       setMemberNotice(`เพิ่มสมาชิก "${memberForm.codename.trim()}" ลงในระบบแล้ว`)
     }
     resetMemberForm()
@@ -127,9 +128,9 @@ export default function AdminPage({
     }
   }
 
-  const handleAllianceSubmit = (event) => {
+  const handleAllianceSubmit = async (event) => {
     event.preventDefault()
-    const result = onAddAlliance(allianceForm)
+    const result = await onAddAlliance(allianceForm)
     if (!result.ok) {
       setAllianceNotice({ type: 'error', text: result.error })
       return

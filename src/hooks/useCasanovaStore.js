@@ -1,125 +1,143 @@
-import { useEffect, useState } from 'react'
-import { DEFAULT_ALLIANCES, DEFAULT_MEMBERS } from '../data/casanovaData'
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
 
-const STORAGE_KEYS = {
-  members: 'casanova_members_v1',
-  alliances: 'casanova_alliances_v1',
-  adminAuth: 'casanova_admin_auth_v2',
-}
+const ADMIN_AUTH_KEY = 'casanova_admin_auth_v2'
 
-function loadFromStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key)
-    if (!raw) return fallback
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : fallback
-  } catch {
-    return fallback
+// ─── helpers ────────────────────────────────────────────────────────────────
+
+function dbRowToMember(row) {
+  return {
+    id:       row.id,
+    codename: row.codename,
+    role:     row.role,
+    division: row.division,
+    status:   row.status,
+    rank:     row.rank,
+    joinedAt: row.joined_at,
+    contact:  row.contact,
+    bio:      row.bio,
+    avatar:   row.avatar || '',
   }
 }
 
-function saveToStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Ignore storage quota or private-mode errors
+function dbRowToAlliance(row) {
+  return {
+    id:          row.id,
+    name:        row.name,
+    subtitle:    row.subtitle,
+    description: row.description,
   }
 }
+
+// ─── hook ────────────────────────────────────────────────────────────────────
 
 export function useCasanovaStore() {
-  const [members, setMembers] = useState(() => loadFromStorage(STORAGE_KEYS.members, DEFAULT_MEMBERS))
-  const [alliances, setAlliances] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.alliances, DEFAULT_ALLIANCES),
-  )
-  const [isAdminAuth, setIsAdminAuth] = useState(() => {
-    try {
-      return window.localStorage.getItem(STORAGE_KEYS.adminAuth) === 'true'
-    } catch {
-      return false
-    }
+  const [members,    setMembers]    = useState([])
+  const [alliances,  setAlliances]  = useState([])
+  const [loading,    setLoading]    = useState(true)
+  const [isAdminAuth, setIsAdminAuthState] = useState(() => {
+    try { return window.localStorage.getItem(ADMIN_AUTH_KEY) === 'true' } catch { return false }
   })
 
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.members, members)
-  }, [members])
+  // Persist admin auth flag locally (no need to store in DB)
+  const setIsAdminAuth = useCallback((value) => {
+    setIsAdminAuthState(value)
+    try { window.localStorage.setItem(ADMIN_AUTH_KEY, String(value)) } catch {}
+  }, [])
 
+  // ── initial load ─────────────────────────────────────────────────────────
   useEffect(() => {
-    saveToStorage(STORAGE_KEYS.alliances, alliances)
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      const [{ data: allianceRows }, { data: memberRows }] = await Promise.all([
+        supabase.from('alliances').select('*').order('created_at', { ascending: true }),
+        supabase.from('members').select('*').order('created_at', { ascending: true }),
+      ])
+      if (cancelled) return
+      setAlliances((allianceRows || []).map(dbRowToAlliance))
+      setMembers((memberRows || []).map(dbRowToMember))
+      setLoading(false)
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
+
+  // ── members CRUD ─────────────────────────────────────────────────────────
+
+  const addMember = useCallback(async (input) => {
+    const newMember = {
+      id:        `mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      codename:  input.codename.trim(),
+      role:      input.role.trim()     || 'Member',
+      division:  input.division        || alliances[0]?.id || 'VIP',
+      status:    input.status          || 'Online',
+      rank:      input.rank.trim()     || 'Operative',
+      joined_at: input.joinedAt        || new Date().toISOString().slice(0, 10),
+      contact:   input.contact.trim()  || '-',
+      bio:       input.bio.trim()      || 'สมาชิกในเครือข่าย CASANOVA GANG',
+      avatar:    input.avatar?.trim()  || '',
+    }
+    const { data, error } = await supabase.from('members').insert(newMember).select().single()
+    if (!error && data) {
+      setMembers((prev) => [dbRowToMember(data), ...prev])
+    }
+    return data ? dbRowToMember(data) : null
   }, [alliances])
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.adminAuth, String(isAdminAuth))
-    } catch {
-      // Ignore storage errors
+  const updateMember = useCallback(async (id, updates) => {
+    const dbUpdates = {}
+    if (updates.codename  !== undefined) dbUpdates.codename  = updates.codename.trim()
+    if (updates.role      !== undefined) dbUpdates.role      = updates.role.trim()
+    if (updates.division  !== undefined) dbUpdates.division  = updates.division
+    if (updates.status    !== undefined) dbUpdates.status    = updates.status
+    if (updates.rank      !== undefined) dbUpdates.rank      = updates.rank.trim()
+    if (updates.contact   !== undefined) dbUpdates.contact   = updates.contact.trim()
+    if (updates.bio       !== undefined) dbUpdates.bio       = updates.bio.trim()
+    if (updates.avatar    !== undefined) dbUpdates.avatar    = updates.avatar.trim()
+    if (updates.joinedAt  !== undefined) dbUpdates.joined_at = updates.joinedAt
+
+    const { data, error } = await supabase.from('members').update(dbUpdates).eq('id', id).select().single()
+    if (!error && data) {
+      setMembers((prev) => prev.map((m) => (m.id === id ? dbRowToMember(data) : m)))
     }
-  }, [isAdminAuth])
+  }, [])
 
-  const addMember = (memberInput) => {
-    const newMember = {
-      id: `mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      codename: memberInput.codename.trim(),
-      role: memberInput.role.trim() || 'Member',
-      division: memberInput.division || alliances[0]?.id || 'VIP',
-      status: memberInput.status || 'Online',
-      rank: memberInput.rank.trim() || 'Operative',
-      joinedAt: memberInput.joinedAt || new Date().toISOString().slice(0, 10),
-      contact: memberInput.contact.trim() || '-',
-      bio: memberInput.bio.trim() || 'สมาชิกในเครือข่าย CASANOVA GANG',
-      avatar: memberInput.avatar?.trim() || '',
-    }
-    setMembers((prev) => [newMember, ...prev])
-    return newMember
-  }
+  const deleteMember = useCallback(async (id) => {
+    await supabase.from('members').delete().eq('id', id)
+    setMembers((prev) => prev.filter((m) => m.id !== id))
+  }, [])
 
-  const updateMember = (id, updates) => {
-    setMembers((prev) =>
-      prev.map((member) =>
-        member.id === id
-          ? {
-              ...member,
-              ...updates,
-              codename: updates.codename?.trim() ?? member.codename,
-              role: updates.role?.trim() ?? member.role,
-              rank: updates.rank?.trim() ?? member.rank,
-              contact: updates.contact?.trim() ?? member.contact,
-              bio: updates.bio?.trim() ?? member.bio,
-              avatar: updates.avatar !== undefined ? updates.avatar.trim() : member.avatar || '',
-            }
-          : member,
-      ),
-    )
-  }
+  // ── alliances CRUD ────────────────────────────────────────────────────────
 
-  const deleteMember = (id) => {
-    setMembers((prev) => prev.filter((member) => member.id !== id))
-  }
-
-  const addAlliance = ({ name, subtitle, description }) => {
+  const addAlliance = useCallback(async ({ name, subtitle, description }) => {
     const normalized = name.trim().toUpperCase()
     if (!normalized) return { ok: false, error: 'กรุณาระบุชื่อกลุ่มพันธมิตร' }
-
-    const exists = alliances.some((item) => item.id.toUpperCase() === normalized)
-    if (exists) return { ok: false, error: `มีกลุ่ม "${normalized}" อยู่ในระบบแล้ว` }
+    if (alliances.some((a) => a.id.toUpperCase() === normalized))
+      return { ok: false, error: `มีกลุ่ม "${normalized}" อยู่ในระบบแล้ว` }
 
     const newAlliance = {
-      id: normalized,
-      name: normalized,
-      subtitle: subtitle?.trim() || 'Alliance Division',
-      description:
-        description?.trim() || `กลุ่มพันธมิตร ${normalized} ในสังกัดเครือข่าย CASANOVA`,
+      id:          normalized,
+      name:        normalized,
+      subtitle:    subtitle?.trim()     || 'Alliance Division',
+      description: description?.trim() || `กลุ่มพันธมิตร ${normalized} ในสังกัดเครือข่าย CASANOVA`,
     }
-    setAlliances((prev) => [...prev, newAlliance])
-    return { ok: true, alliance: newAlliance }
-  }
+    const { data, error } = await supabase.from('alliances').insert(newAlliance).select().single()
+    if (error) return { ok: false, error: error.message }
+    const alliance = dbRowToAlliance(data)
+    setAlliances((prev) => [...prev, alliance])
+    return { ok: true, alliance }
+  }, [alliances])
 
-  const deleteAlliance = (id) => {
-    setAlliances((prev) => prev.filter((item) => item.id !== id))
-  }
+  const deleteAlliance = useCallback(async (id) => {
+    await supabase.from('alliances').delete().eq('id', id)
+    setAlliances((prev) => prev.filter((a) => a.id !== id))
+  }, [])
 
   return {
     members,
     alliances,
+    loading,
     isAdminAuth,
     setIsAdminAuth,
     addMember,

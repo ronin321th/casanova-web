@@ -1,0 +1,219 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", "Noto Sans Thai", serif;
+  --font-serif-luxury: "Cormorant Garamond", "Noto Sans Thai", serif;
+  --font-script: "Pinyon Script", "Playfair Display", "Alex Brush", cursive;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Thai", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #0a0b0d;
+    color: #f4f4f5;
+    font-family: var(--font-sans);
+  }
+}
+
+/* GPU-compositor-only animations (transform + opacity only, zero layout/paint) */
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+@keyframes mistLoopA {
+  0% {
+    transform: translate3d(-12%, 3%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(12%, -4%, 0) scale(1.08);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-12%, 3%, 0) scale(1);
+    opacity: 0.55;
+  }
+}
+
+@keyframes mistLoopB {
+  0% {
+    transform: translate3d(12%, -3%, 0) scale(1.05);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(-12%, 4%, 0) scale(0.96);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(12%, -3%, 0) scale(1.05);
+    opacity: 0.5;
+  }
+}
+
+@keyframes beamSweep {
+  0%,
+  100% {
+    transform: translate3d(-50%, 0, 0) rotate(-10deg);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(-50%, 0, 0) rotate(10deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-float-slow {
+  will-change: transform;
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-mist-a {
+  will-change: transform, opacity;
+  animation: mistLoopA 14s ease-in-out infinite;
+}
+
+.animate-mist-b {
+  will-change: transform, opacity;
+  animation: mistLoopB 18s ease-in-out infinite;
+}
+
+.animate-beam-sweep {
+  will-change: transform, opacity;
+  animation: beamSweep 10s ease-in-out infinite;
+}
+
+.animate-fade-down {
+  opacity: 0;
+  animation: fadeInDown 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-fade-up {
+  opacity: 0;
+  animation: fadeInUp 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0ms) forwards;
+}
+
+.modal-backdrop-enter {
+  animation: modalBackdropIn 200ms ease-out forwards;
+}
+
+.modal-panel-enter {
+  animation: modalPanelIn 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Reusable dark-card surface (#1c1e22) with #d4af37 gold glow & metallic sweep on hover */
+.casanova-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #1c1e22;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.casanova-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(212, 175, 55, 0.14) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.casanova-card:hover,
+.casanova-card:focus-visible {
+  border-color: #d4af37;
+  transform: translate3d(0, -2px, 0);
+  box-shadow:
+    0 0 22px rgba(212, 175, 55, 0.35),
+    0 0 8px rgba(212, 175, 55, 0.42),
+    inset 0 0 12px rgba(212, 175, 55, 0.08);
+  outline: none;
+}
+
+.casanova-card:hover::after,
+.casanova-card:focus-visible::after {
+  transform: translate3d(120%, 0, 0);
+}
+
+.casanova-card:active {
+  transform: translate3d(0, 0, 0);
+}
+
+/* Custom gold thumb sliders for the music player */
+.casanova-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #d4af37;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.55);
+  cursor: pointer;
+}
+
+.casanova-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 9999px;
+  background: #d4af37;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.55);
+  cursor: pointer;
+}
